@@ -85,4 +85,29 @@ con `http://localhost:8080`.
 
 > Antes de desplegar, vuelve a poner en `config.js` la URL pública de tu backend en Azure.
 
+## Entrega · Juan Armando Mejía Tabares
+
+- Frontend: https://mejia.scaleautomatization.tech (AWS EC2)
+- API: https://api-mejia.scaleautomatization.tech (Azure)
+- Imagen: https://hub.docker.com/r/juanmejiat/so-backend (tag 1.0)
+
+### Parte 1 · EC2 + Nginx (sin Docker)
+1. EC2 Ubuntu 24.04 t3.micro, Elastic IP, Security Group 22/80/443.
+2. `sudo apt install -y nginx git`, clonar el repo y copiar `frontend/*` a `/var/www/mejia`.
+3. Sitio en `/etc/nginx/sites-available/mejia` (ver `ec2/nginx-mejia.conf`), enlazado en `sites-enabled`, sitio default eliminado.
+4. `sudo nginx -t` y `sudo systemctl reload nginx`.
+5. HTTPS: `sudo certbot --nginx -d mejia.scaleautomatization.tech`.
+
+### Parte 2 · Azure + Docker
+1. VM Ubuntu 24.04 B2ats_v2 en Chile Central (la región que permitió la suscripción), IP estática, NSG 22/80/443.
+2. Docker con `curl -fsSL https://get.docker.com | sudo sh` y swap de 2 GB.
+3. Imagen construida en el PC con `backend/Dockerfile` y publicada:
+   `docker build --platform linux/amd64 -t juanmejiat/so-backend:1.0 .` y `docker push juanmejiat/so-backend:1.0`.
+4. En la VM: `.env` (a partir de `.env.example`), `db/init.sql` y `azure/compose.yaml`; `docker compose up -d`. El host de la base de datos es `db` (nombre del servicio en Compose) y la base no publica puertos.
+5. Proxy inverso: Nginx + certbot en la VM (`azure/nginx-api.conf`) hacia `127.0.0.1:8000`.
+
+### Integración
+- `frontend/config.js`: `API_URL = "https://api-mejia.scaleautomatization.tech"`.
+- `.env` en Azure: `ORIGEN_PERMITIDO=https://mejia.scaleautomatization.tech`.
+
 **Para apagar todo:** `Ctrl+C` en cada terminal. El contenedor de Postgres se borra solo (`--rm`).
